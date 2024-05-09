@@ -1,0 +1,74 @@
+version: "3.8"
+services:
+    fpm:
+        build:
+            context: .
+            dockerfile: docker-compose/fpm
+        volumes:
+            - ./:/var/www/jtranslate/
+        networks:
+            - jtranslate
+        depends_on:
+            - mariadb
+            - redis
+
+    nginx:
+        image: nginx:latest
+        links:
+            - fpm
+        ports:
+            - '8080:22800'
+        networks:
+            - jtranslate
+        volumes:
+            - ./:/var/www/jtranslate/
+            - ./docker-compose/provision/:/etc/nginx/conf.d/
+
+    mariadb:
+        image: 'mariadb:10'
+        ports:
+            - '${FORWARD_DB_PORT:-3306}:3306'
+        environment:
+            MYSQL_ROOT_PASSWORD:
+            MYSQL_DATABASE: jtranslate
+            MYSQL_ALLOW_EMPTY_PASSWORD: 1
+        volumes:
+            - 'jtranslatemariadb:/var/lib/mysql'
+        networks:
+            - jtranslate
+
+    redis:
+        image: 'redis'
+        ports:
+            - '${FORWARD_REDIS_PORT:-6379}:6379'
+        volumes:
+            - 'jtranslateredis:/data'
+        networks:
+            - jtranslate
+
+    mailpit:
+        image: 'axllent/mailpit:latest'
+        ports:
+            - '${FORWARD_MAILPIT_PORT:-1025}:1025'
+            - '${FORWARD_MAILPIT_DASHBOARD_PORT:-8025}:8025'
+
+#    selenium:
+#        image: selenium/standalone-chrome:4.3
+#        volumes:
+#            - /dev/shm:/dev/shm
+#        ports:
+#
+#            - "4444:4444"
+#            - "7900:7900"
+#        networks:
+#            - jtranslate
+
+networks:
+    jtranslate:
+        driver: bridge
+
+volumes:
+    jtranslatemariadb:
+        driver: local
+    jtranslateredis:
+        driver: local
