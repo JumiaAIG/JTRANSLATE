@@ -31,4 +31,11 @@ return [
         ],
     ],
 
+    'aclModule' => [
+        'client_id' => null, // left null on purpose, to maintain compatibility
+        'client_secret' => null, // left null on purpose, to maintain compatibility
+        'redirect' => '/login/acl/callback',
+        'application' => env('ACL_MODULE_APPLICATION_CODE'),
+    ],
+
 ];
