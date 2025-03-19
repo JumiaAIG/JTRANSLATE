@@ -20,7 +20,7 @@ use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
-class AdminPanelProvider extends PanelProvider
+class AppPanelProvider extends PanelProvider
 {
     public function panel(Panel $panel): Panel
     {
@@ -29,7 +29,6 @@ class AdminPanelProvider extends PanelProvider
             ->id('app')
             ->path('/')
             ->login(action: Login::class)
-            ->spa()
             ->colors([
                 'primary' => Color::Cyan,
             ])
@@ -57,13 +56,14 @@ class AdminPanelProvider extends PanelProvider
             ->authMiddleware([
                 Authenticate::class,
             ])
+            ->spa()
             ->sidebarCollapsibleOnDesktop()
             ->unsavedChangesAlerts()
             ->maxContentWidth(maxContentWidth: MaxWidth::Full)
             ->databaseTransactions()
             ->discoverClusters(in: app_path('Filament/Clusters'), for: 'App\\Filament\\Clusters')
             ->brandLogo(asset(path: 'images/logo.png'))
-            ->brandLogoHeight(height: '2rem')
+            ->brandLogoHeight(height: '3rem')
             ->favicon(asset(path: 'images/favicon.png'))
             ->globalSearchKeyBindings(['command+f', 'ctrl+f']);
     }
