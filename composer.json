@@ -7,6 +7,7 @@
     "require": {
         "php": "^8.2",
         "filament/filament": "^3.2",
+        "filament/spatie-laravel-settings-plugin": "^3.3",
         "jumia/laravel-acl-module": "^2.2",
         "laravel/framework": "^12.0",
         "laravel/tinker": "^2.10"
