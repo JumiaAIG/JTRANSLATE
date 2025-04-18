@@ -11,6 +11,7 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\MaxWidth;
+use Filament\Support\Enums\Platform;
 use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
@@ -65,6 +66,11 @@ class AppPanelProvider extends PanelProvider
             ->brandLogo(asset(path: 'images/logo.png'))
             ->brandLogoHeight(height: '3rem')
             ->favicon(asset(path: 'images/favicon.png'))
-            ->globalSearchKeyBindings(['command+f', 'ctrl+f']);
+            ->globalSearchKeyBindings(['command+f', 'ctrl+f'])
+            ->globalSearchFieldSuffix(fn (): ?string => match (Platform::detect()) {
+                Platform::Windows, Platform::Linux => 'CTRL+F',
+                Platform::Mac => '⌘F',
+                default => null,
+            });
     }
 }
