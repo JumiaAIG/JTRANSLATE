@@ -4,8 +4,8 @@ namespace App\Filament\Resources;
 
 use App\Filament\Resources\ProjectResource\Pages;
 use App\Filament\Resources\ProjectResource\RelationManagers;
-use App\Models\Locale;
 use App\Models\Project;
+use App\Models\ProjectLanguages;
 use Filament\Forms;
 use Filament\Forms\Form;
 use Filament\Resources\Resource;
@@ -13,6 +13,7 @@ use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\SoftDeletingScope;
+use Illuminate\Support\HtmlString;
 
 class ProjectResource extends Resource
 {
@@ -50,13 +51,32 @@ class ProjectResource extends Resource
                 ])->columnSpan(span: 1),
 
                 Forms\Components\Section::make(heading: 'Languages')->schema([
+                    Forms\Components\Placeholder::make('info_create_project')
+                        ->label('')
+                        ->content(new HtmlString(view('filament.forms.components.info-banner', ['message' => 'Create the project first to be able to manage languages.'])->render()))
+                        ->visible(fn (?Project $record): bool => $record === null),
+                    Forms\Components\Placeholder::make('info_no_languages')
+                        ->label('')
+                        ->content(new HtmlString(view('filament.forms.components.info-banner', ['message' => 'Add new languages to project to be able to choose a source one.'])->render()))
+                        ->visible(fn (?Project $record): bool => $record !== null && !$record->projectLanguages()->count()),
                     Forms\Components\Select::make(name: 'source_language_id')
-                        ->required()
+                        ->visible(fn (?Project $record): bool => $record !== null && $record->projectLanguages()->count())
                         ->label('Source Language')
-                        ->options(Locale::all()->pluck('name', 'id'))
-                        ->optionsLimit(1000)
-                        ->searchable()
-                        ->native(false),
+                        ->options(
+                            ProjectLanguages::all()->mapWithKeys(function ($projectLanguages) {
+                                if ($projectLanguages->suffix_code != '') {
+                                    return [$projectLanguages->id => "{$projectLanguages->locale->name} ({$projectLanguages->suffix_name}) - {$projectLanguages->locale->locale}_{$projectLanguages->suffix_code}"];
+                                }
+
+                                return [$projectLanguages->id => "{$projectLanguages->locale->name} - {$projectLanguages->locale->locale}"];
+                            })->toArray()
+                        )
+                        ->native(false)
+                        ->required(),
+                ])->columnSpan(span: 1),
+
+                Forms\Components\Section::make(heading: 'Options')->schema([
+                    //
                 ])->columnSpan(span: 1),
             ]);
     }
@@ -75,7 +95,7 @@ class ProjectResource extends Resource
                 Tables\Columns\TextColumn::make(name: 'description')
                     ->placeholder(placeholder: 'No description.'),
                 Tables\Columns\TextColumn::make(name: 'homepage')
-                    ->url(fn (string $state) => $state, shouldOpenInNewTab: true)
+                    ->url(fn (string|null $state) => $state, shouldOpenInNewTab: true)
                     ->placeholder(placeholder: 'No homepage URL.'),
                 Tables\Columns\TextColumn::make(name: 'created_at')
                     ->dateTime()
@@ -90,7 +110,22 @@ class ProjectResource extends Resource
                 Tables\Filters\TrashedFilter::make(),
             ])
             ->actions([
-                Tables\Actions\EditAction::make(),
+                Tables\Actions\ActionGroup::make([
+                    Tables\Actions\EditAction::make(),
+                    Tables\Actions\Action::make('languages')
+                        ->icon('heroicon-o-globe-alt')
+                        ->color('info')
+                        ->url(fn (Project $record, ProjectResource $resource): string => $resource::getUrl('languages', ['record' => $record])),
+                    /*
+                    Tables\Actions\Action::make('translations')
+                        ->icon('heroicon-o-language')
+                        ->color('warning'),
+                    */
+                    Tables\Actions\DeleteAction::make(),
+                    Tables\Actions\ForceDeleteAction::make(),
+                    Tables\Actions\RestoreAction::make()
+                ])
+                ->icon('heroicon-m-ellipsis-horizontal')
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -114,6 +149,7 @@ class ProjectResource extends Resource
             'index' => Pages\ListProjects::route('/'),
             'create' => Pages\CreateProject::route('/create'),
             'edit' => Pages\EditProject::route('/{record}/edit'),
+            'languages' => Pages\ManageProjectLanguages::route('/{record}/languages'),
         ];
     }
 

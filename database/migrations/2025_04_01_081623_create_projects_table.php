@@ -19,8 +19,6 @@ return new class extends Migration
             $table->string('homepage')->nullable();
             $table->string('description')->nullable();
 
-            $table->foreignId('source_language_id')->constrained('locales');
-
             $table->softDeletes();
             $table->timestamps();
         });
