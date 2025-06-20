@@ -116,11 +116,10 @@ class ProjectResource extends Resource
                         ->icon('heroicon-o-globe-alt')
                         ->color('info')
                         ->url(fn (Project $record, ProjectResource $resource): string => $resource::getUrl('languages', ['record' => $record])),
-                    /*
                     Tables\Actions\Action::make('translations')
                         ->icon('heroicon-o-language')
-                        ->color('warning'),
-                    */
+                        ->color('warning')
+                        ->url(fn (Project $record, ProjectResource $resource): string => $resource::getUrl('translations', ['record' => $record])),
                     Tables\Actions\DeleteAction::make(),
                     Tables\Actions\ForceDeleteAction::make(),
                     Tables\Actions\RestoreAction::make()
@@ -150,6 +149,7 @@ class ProjectResource extends Resource
             'create' => Pages\CreateProject::route('/create'),
             'edit' => Pages\EditProject::route('/{record}/edit'),
             'languages' => Pages\ManageProjectLanguages::route('/{record}/languages'),
+            'translations' => Pages\ManageProjectTranslations::route('/{record}/translations'),
         ];
     }
 

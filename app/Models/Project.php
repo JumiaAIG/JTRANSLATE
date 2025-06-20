@@ -24,4 +24,12 @@ class Project extends Model
     {
         return $this->hasMany(ProjectLanguages::class);
     }
+
+    /**
+     * @return HasMany
+     */
+    public function keys(): HasMany
+    {
+        return $this->hasMany(Keys::class);
+    }
 }

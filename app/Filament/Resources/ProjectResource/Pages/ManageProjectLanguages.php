@@ -11,6 +11,7 @@ use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Tables;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Colors\Color;
+use Illuminate\Database\Eloquent\Builder;
 
 class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
 {
@@ -83,7 +84,6 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
             Tables\Columns\TextColumn::make('inheritLocale')
                 ->label('Inherits from')
                 ->placeholder(placeholder: 'No inheritance.')
-                ->sortable()
                 ->formatStateUsing(function ($state) {
                     if ($state->suffix_code != '') {
                         return $state->locale->name . ' (' . $state->suffix_name .  ') - ' . $state->locale->locale . '_' . $state->suffix_code;
