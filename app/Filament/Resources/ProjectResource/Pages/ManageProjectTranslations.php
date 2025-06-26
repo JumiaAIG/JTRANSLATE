@@ -10,6 +10,8 @@ use App\Models\KeyTranslations;
 use App\Models\ProjectLanguages;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Colors\Color;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use App\Filament\Resources\ProjectResource;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
@@ -41,6 +43,11 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
     protected function getTableQuery()
     {
         $defaultProjectLanguageId = $this->tableFilters['key_translations.project_language_id'] ?? $this->record->source_language_id;
+
+        if (!empty($this->tableFilters)) {
+            //dd($this->tableFilters);
+            //$defaultProjectLanguageId = 7;
+        }
 //dd($this->tableFilters);
         $query = Keys::query()
             //->leftJoin('key_translations', 'key_translations.key_id', '=', 'keys.id')
@@ -48,6 +55,7 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
                 $join->on('key_translations.key_id', '=', 'keys.id')
                     ->where('key_translations.project_language_id', '=', $defaultProjectLanguageId);
             })
+            ->where('project_id', $this->record->id)
             ->select('keys.id as id', 'keys.key', DB::raw("COALESCE(`key_translations`.`translation`, '') as translation"));
         //dd($query->get());
         //dd($query->get());
@@ -124,7 +132,7 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
             Tables\Filters\SelectFilter::make('key_translations.project_language_id')
                 ->native(false)
                 ->options(
-                    ProjectLanguages::all()->mapWithKeys(function ($projectLanguages) {
+                    ProjectLanguages::where('project_id', $this->record->id)->get()->mapWithKeys(function ($projectLanguages) {
                         if ($projectLanguages->suffix_code != '') {
                             return [$projectLanguages->id => "{$projectLanguages->locale->name} ({$projectLanguages->suffix_name}) - {$projectLanguages->locale->locale}_{$projectLanguages->suffix_code}"];
                         }
@@ -185,15 +193,38 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
         // @TODO Add helper text to form fields
 
         return [
-            Forms\Components\Hidden::make('project_id')
-                ->default($this->record->id),
-            Forms\Components\TextInput::make('key')
-                ->required(),
-            Forms\Components\Hidden::make('project_language_id')
-                ->default($this->record->source_language_id),
-            Forms\Components\TextInput::make('translation')
-                ->required(),
-            Forms\Components\RichEditor::make('instructions')
+            Forms\Components\Tabs::make('Tabs')
+                ->tabs([
+                    Forms\Components\Tabs\Tab::make('Source')
+                        ->schema([
+                            Forms\Components\Hidden::make('project_id')
+                                ->default($this->record->id),
+                            Forms\Components\TextInput::make('key')
+                                ->required(),
+                            Forms\Components\Hidden::make('project_language_id')
+                                ->default($this->record->source_language_id),
+                            Forms\Components\TextInput::make('translation')
+                                ->required(),
+                            Forms\Components\RichEditor::make('instructions')
+                        ]),
+                    Forms\Components\Tabs\Tab::make('Other Languages')
+                        ->schema(
+                            $this->otherLanguageTranslations($this->record->id)
+                        ),
+                ])
         ];
+    }
+
+    private function otherLanguageTranslations($projectId): array
+    {
+        $otherLangs = [];
+
+         $projectLanguages = ProjectLanguages::where('project_id', $projectId)->get();
+
+         foreach ($projectLanguages as $projectLanguage) {
+             $otherLangs[] = Forms\Components\TextInput::make($projectLanguage->locale->locale);
+         }
+
+         return $otherLangs;
     }
 }
