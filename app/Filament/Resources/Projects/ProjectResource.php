@@ -1,13 +1,38 @@
 <?php
 
-namespace App\Filament\Resources;
+namespace App\Filament\Resources\Projects;
 
+use App\Filament\Resources\Projects\ProjectResource;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\FileUpload;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\Select;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Columns\ImageColumn;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\EditAction;
+use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreBulkAction;
+use App\Filament\Resources\Projects\Pages\ListProjects;
+use App\Filament\Resources\Projects\Pages\CreateProject;
+use App\Filament\Resources\Projects\Pages\EditProject;
+use App\Filament\Resources\Projects\Pages\ManageProjectLanguages;
+use App\Filament\Resources\Projects\Pages\ManageProjectTranslations;
 use App\Filament\Resources\ProjectResource\Pages;
 use App\Filament\Resources\ProjectResource\RelationManagers;
 use App\Models\Project;
 use App\Models\ProjectLanguages;
 use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
@@ -19,47 +44,47 @@ class ProjectResource extends Resource
 {
     protected static ?string $model = Project::class;
 
-    protected static ?string $navigationIcon = 'heroicon-o-rectangle-stack';
+    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-rectangle-stack';
 
     protected static ?string $recordTitleAttribute = 'name';
 
-    public static function form(Form $form): Form
+    public static function form(Schema $schema): Schema
     {
-        return $form
-            ->schema([
-                Forms\Components\Section::make(heading: 'General Information')->schema([
-                    Forms\Components\TextInput::make(name: 'name')
+        return $schema
+            ->components([
+                Section::make(heading: 'General Information')->schema([
+                    TextInput::make(name: 'name')
                         ->helperText(text: 'Project or product name. Can be changed later.')
                         ->unique(ignoreRecord: true)
                         ->minLength(length: 2)
                         ->required(),
-                    Forms\Components\TextInput::make(name: 'homepage')
+                    TextInput::make(name: 'homepage')
                         ->helperText(text: 'Project website URL.')
                         ->url(),
-                    Forms\Components\Textarea::make(name: 'description')
+                    Textarea::make(name: 'description')
                         ->helperText('Describe your project or give instructions to your translators.'),
                 ])->columnSpan(span: 1),
 
-                Forms\Components\Section::make(heading: 'Icon')->schema([
-                    Forms\Components\FileUpload::make(name: 'icon')
+                Section::make(heading: 'Icon')->schema([
+                    FileUpload::make(name: 'icon')
                         ->helperText(text: 'Set your project apart by adding an icon/logo.')
-                        ->label(label: '')
+                        ->hiddenLabel()
                         ->image()
                         ->downloadable()
                         ->moveFiles()
                         ->maxSize(size: 1024),
                 ])->columnSpan(span: 1),
 
-                Forms\Components\Section::make(heading: 'Languages')->schema([
-                    Forms\Components\Placeholder::make('info_create_project')
+                Section::make(heading: 'Languages')->schema([
+                    Placeholder::make('info_create_project')
                         ->label('')
                         ->content(new HtmlString(view('filament.forms.components.info-banner', ['message' => 'Create the project first to be able to manage languages.'])->render()))
                         ->visible(fn (?Project $record): bool => $record === null),
-                    Forms\Components\Placeholder::make('info_no_languages')
+                    Placeholder::make('info_no_languages')
                         ->label('')
                         ->content(new HtmlString(view('filament.forms.components.info-banner', ['message' => 'Add new languages to project to be able to choose a source one.'])->render()))
                         ->visible(fn (?Project $record): bool => $record !== null && !$record->projectLanguages()->count()),
-                    Forms\Components\Select::make(name: 'source_language_id')
+                    Select::make(name: 'source_language_id')
                         ->visible(fn (?Project $record): bool => $record !== null && $record->projectLanguages()->count())
                         ->label('Source Language')
                         ->options(
@@ -75,7 +100,7 @@ class ProjectResource extends Resource
                         ->required(),
                 ])->columnSpan(span: 1),
 
-                Forms\Components\Section::make(heading: 'Options')->schema([
+                Section::make(heading: 'Options')->schema([
                     //
                 ])->columnSpan(span: 1),
             ]);
@@ -85,52 +110,52 @@ class ProjectResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make(name: 'id')
+                TextColumn::make(name: 'id')
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\ImageColumn::make(name: 'icon')
+                ImageColumn::make(name: 'icon')
                     ->defaultImageUrl(asset(path: 'images/default-placeholder.svg')),
-                Tables\Columns\TextColumn::make(name: 'name')
+                TextColumn::make(name: 'name')
                     ->sortable(),
-                Tables\Columns\TextColumn::make(name: 'description')
+                TextColumn::make(name: 'description')
                     ->placeholder(placeholder: 'No description.'),
-                Tables\Columns\TextColumn::make(name: 'homepage')
+                TextColumn::make(name: 'homepage')
                     ->url(fn (string|null $state) => $state, shouldOpenInNewTab: true)
                     ->placeholder(placeholder: 'No homepage URL.'),
-                Tables\Columns\TextColumn::make(name: 'created_at')
+                TextColumn::make(name: 'created_at')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
-                Tables\Columns\TextColumn::make(name: 'updated_at')
+                TextColumn::make(name: 'updated_at')
                     ->dateTime()
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->filters([
-                Tables\Filters\TrashedFilter::make(),
+                TrashedFilter::make(),
             ])
-            ->actions([
-                Tables\Actions\ActionGroup::make([
-                    Tables\Actions\EditAction::make(),
-                    Tables\Actions\Action::make('languages')
+            ->recordActions([
+                ActionGroup::make([
+                    EditAction::make(),
+                    Action::make('languages')
                         ->icon('heroicon-o-globe-alt')
                         ->color('info')
                         ->url(fn (Project $record, ProjectResource $resource): string => $resource::getUrl('languages', ['record' => $record])),
-                    Tables\Actions\Action::make('translations')
+                    Action::make('translations')
                         ->icon('heroicon-o-language')
                         ->color('warning')
                         ->url(fn (Project $record, ProjectResource $resource): string => $resource::getUrl('translations', ['record' => $record])),
-                    Tables\Actions\DeleteAction::make(),
-                    Tables\Actions\ForceDeleteAction::make(),
-                    Tables\Actions\RestoreAction::make()
+                    DeleteAction::make(),
+                    ForceDeleteAction::make(),
+                    RestoreAction::make()
                 ])
                 ->icon('heroicon-m-ellipsis-horizontal')
             ])
-            ->bulkActions([
-                Tables\Actions\BulkActionGroup::make([
-                    Tables\Actions\DeleteBulkAction::make(),
-                    Tables\Actions\ForceDeleteBulkAction::make(),
-                    Tables\Actions\RestoreBulkAction::make(),
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    DeleteBulkAction::make(),
+                    ForceDeleteBulkAction::make(),
+                    RestoreBulkAction::make(),
                 ]),
             ]);
     }
@@ -145,11 +170,11 @@ class ProjectResource extends Resource
     public static function getPages(): array
     {
         return [
-            'index' => Pages\ListProjects::route('/'),
-            'create' => Pages\CreateProject::route('/create'),
-            'edit' => Pages\EditProject::route('/{record}/edit'),
-            'languages' => Pages\ManageProjectLanguages::route('/{record}/languages'),
-            'translations' => Pages\ManageProjectTranslations::route('/{record}/translations'),
+            'index' => ListProjects::route('/'),
+            'create' => CreateProject::route('/create'),
+            'edit' => EditProject::route('/{record}/edit'),
+            'languages' => ManageProjectLanguages::route('/{record}/languages'),
+            'translations' => ManageProjectTranslations::route('/{record}/translations'),
         ];
     }
 

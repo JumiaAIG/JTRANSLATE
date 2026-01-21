@@ -1,8 +1,26 @@
 <?php
 
-namespace App\Filament\Resources\ProjectResource\Pages;
+namespace App\Filament\Resources\Projects\Pages;
 
-use App\Filament\Resources\ProjectResource;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\TrashedFilter;
+use Filament\Actions\EditAction;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Checkbox;
+use Filament\Forms\Components\TextInput;
+use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\Locale;
 use App\Models\ProjectLanguages;
 use Filament\Actions;
@@ -13,14 +31,14 @@ use Filament\Resources\Pages\Page;
 use Filament\Support\Colors\Color;
 use Illuminate\Database\Eloquent\Builder;
 
-class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
+class ManageProjectLanguages extends Page implements HasTable
 {
-    use Tables\Concerns\InteractsWithTable;
+    use InteractsWithTable;
     use InteractsWithRecord;
 
     protected static string $resource = ProjectResource::class;
 
-    protected static string $view = 'filament.resources.project-resource.pages.manage-project-languages';
+    protected string $view = 'filament.resources.project-resource.pages.manage-project-languages';
 
     public function mount(int | string $record): void
     {
@@ -67,11 +85,11 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
     protected function getTableColumns(): array
     {
         return [
-            Tables\Columns\TextColumn::make(name: 'id')
+            TextColumn::make(name: 'id')
                 ->label('ID')
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make('locale')
+            TextColumn::make('locale')
                 ->label('Language')
                 ->sortable()
                 ->formatStateUsing(function ($state, $record) {
@@ -81,7 +99,7 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
 
                     return $state->name . ' - ' . $state->locale;
                 }),
-            Tables\Columns\TextColumn::make('inheritLocale')
+            TextColumn::make('inheritLocale')
                 ->label('Inherits from')
                 ->placeholder(placeholder: 'No inheritance.')
                 ->formatStateUsing(function ($state) {
@@ -91,12 +109,12 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
 
                     return $state->locale->name . ' - ' . $state->locale->locale;
                 }),
-            Tables\Columns\TextColumn::make(name: 'created_at')
+            TextColumn::make(name: 'created_at')
                 ->label('Created At')
                 ->dateTime()
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make(name: 'updated_at')
+            TextColumn::make(name: 'updated_at')
                 ->label('Updated At')
                 ->dateTime()
                 ->sortable()
@@ -107,29 +125,29 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
     protected function getTableFilters(): array
     {
         return [
-            Tables\Filters\TrashedFilter::make(),
+            TrashedFilter::make(),
         ];
     }
 
     protected function getTableActions(): array
     {
         return [
-            Tables\Actions\EditAction::make()
+            EditAction::make()
                 ->modalHeading('Edit Language')
-                ->form($this->addEditLanguageForm()),
-            Tables\Actions\DeleteAction::make(),
-            Tables\Actions\ForceDeleteAction::make(),
-            Tables\Actions\RestoreAction::make(),
+                ->schema($this->addEditLanguageForm()),
+            DeleteAction::make(),
+            ForceDeleteAction::make(),
+            RestoreAction::make(),
         ];
     }
 
     protected function getTableBulkActions(): array
     {
         return [
-            Tables\Actions\BulkActionGroup::make([
-                Tables\Actions\DeleteBulkAction::make(),
-                Tables\Actions\ForceDeleteBulkAction::make(),
-                Tables\Actions\RestoreBulkAction::make(),
+            BulkActionGroup::make([
+                DeleteBulkAction::make(),
+                ForceDeleteBulkAction::make(),
+                RestoreBulkAction::make(),
             ]),
         ];
     }
@@ -137,14 +155,14 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
     protected function getHeaderActions(): array
     {
         return [
-            Actions\Action::make('back')
+            Action::make('back')
                 ->color(Color::Neutral)
                 ->url(ProjectResource::getUrl()),
-            Actions\CreateAction::make()
+            CreateAction::make()
                 ->label('New Language')
                 ->modalHeading('New Language')
                 ->createAnother(false)
-                ->form($this->addEditLanguageForm())
+                ->schema($this->addEditLanguageForm())
                 ->action(function (array $data): void {
                     ProjectLanguages::create($data);
                 }),
@@ -157,9 +175,9 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
         // @TODO Add helper text to form fields
 
         return [
-            Forms\Components\Hidden::make('project_id')
+            Hidden::make('project_id')
                 ->default($this->record->id),
-            Forms\Components\Select::make('locale_id')
+            Select::make('locale_id')
                 ->label('Language')
                 ->options(
                     Locale::all()->mapWithKeys(function ($locale) {
@@ -171,7 +189,7 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
                 ->searchable()
                 ->required()
                 ->columnSpanFull(),
-            Forms\Components\Select::make(name: 'inherit_locale_id')
+            Select::make(name: 'inherit_locale_id')
                 ->label('Inherits from')
                 ->options(
                     ProjectLanguages::all()->mapWithKeys(function ($projectLanguages) {
@@ -183,7 +201,7 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
                     })->toArray()
                 )
                 ->native(false),
-            Forms\Components\Checkbox::make('custom_language')
+            Checkbox::make('custom_language')
                 ->label('Custom Language?')
                 ->reactive()
                 // Set checkbox state based on whether extra fields have values in DB
@@ -192,11 +210,11 @@ class ManageProjectLanguages extends Page implements Tables\Contracts\HasTable
                         $component->state(true); // Check the box if editing and fields are filled
                     }
                 }),
-            Forms\Components\TextInput::make('suffix_name')
+            TextInput::make('suffix_name')
                 ->label('Suffix Name')
                 ->visible(fn ($get) => $get('custom_language'))
                 ->required(fn ($get) => $get('custom_language')),
-            Forms\Components\TextInput::make('suffix_code')
+            TextInput::make('suffix_code')
                 ->label('Suffix Code')
                 ->visible(fn ($get) => $get('custom_language'))
                 ->required(fn ($get) => $get('custom_language')),

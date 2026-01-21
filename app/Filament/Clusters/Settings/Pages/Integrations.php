@@ -2,31 +2,34 @@
 
 namespace App\Filament\Clusters\Settings\Pages;
 
-use App\Filament\Clusters\Settings;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\Toggle;
+use Filament\Forms\Components\TextInput;
+use App\Filament\Clusters\Settings\SettingsCluster;
 use App\Settings\IntegrationSettings;
 use Filament\Forms;
-use Filament\Forms\Form;
 use Filament\Pages\SettingsPage;
 
 class Integrations extends SettingsPage
 {
-    protected static ?string $navigationIcon = 'heroicon-o-cog-6-tooth';
+    protected static string | \BackedEnum | null $navigationIcon = 'heroicon-o-cog-6-tooth';
 
     protected static string $settings = IntegrationSettings::class;
 
-    protected static ?string $cluster = Settings::class;
+    protected static ?string $cluster = SettingsCluster::class;
 
-    public function form(Form $form): Form
+    public function form(Schema $schema): Schema
     {
-        return $form
-            ->schema([
-                Forms\Components\Section::make('OpenAI')
+        return $schema
+            ->components([
+                Section::make('OpenAI')
                     ->schema([
-                        Forms\Components\Toggle::make(name: 'openai_active')
+                        Toggle::make(name: 'openai_active')
                             ->label(label: 'Active')
                             ->inline(condition: false)
                             ->offColor(color: 'danger'),
-                        Forms\Components\TextInput::make(name: 'openai_key')
+                        TextInput::make(name: 'openai_key')
                             ->label(label: 'Key')
                             ->password()
                             ->revealable()

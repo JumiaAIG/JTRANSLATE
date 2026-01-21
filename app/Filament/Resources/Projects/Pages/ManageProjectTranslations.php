@@ -1,7 +1,18 @@
 <?php
 
-namespace App\Filament\Resources\ProjectResource\Pages;
+namespace App\Filament\Resources\Projects\Pages;
 
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Actions\Action;
+use Filament\Actions\CreateAction;
+use Filament\Schemas\Components\Tabs;
+use Filament\Schemas\Components\Tabs\Tab;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\RichEditor;
 use Filament\Forms;
 use App\Models\Keys;
 use Filament\Tables;
@@ -13,17 +24,17 @@ use Filament\Support\Colors\Color;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
-use App\Filament\Resources\ProjectResource;
+use App\Filament\Resources\Projects\ProjectResource;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 
-class ManageProjectTranslations extends Page implements Tables\Contracts\HasTable
+class ManageProjectTranslations extends Page implements HasTable
 {
-    use Tables\Concerns\InteractsWithTable;
+    use InteractsWithTable;
     use InteractsWithRecord;
 
     protected static string $resource = ProjectResource::class;
 
-    protected static string $view = 'filament.resources.project-resource.pages.manage-project-translations';
+    protected string $view = 'filament.resources.project-resource.pages.manage-project-translations';
 
     public function mount(int | string $record): void
     {
@@ -81,11 +92,11 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
     protected function getTableColumns(): array
     {
         return [
-            Tables\Columns\TextColumn::make(name: 'id')
+            TextColumn::make(name: 'id')
                 ->label('ID')
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make('key')
+            TextColumn::make('key')
                 ->searchable()
                 ->sortable(),
             /*
@@ -101,7 +112,7 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
                 })
                 ->html(),
             */
-            Tables\Columns\TextColumn::make('translation')
+            TextColumn::make('translation')
                 ->formatStateUsing(function ($state) {
                         // Use regex to wrap placeholders in a span with a blue color
                         return preg_replace(
@@ -111,14 +122,14 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
                         );
                     })
                     ->html(),
-            Tables\Columns\TextColumn::make('instructions')
+            TextColumn::make('instructions')
                 ->placeholder(placeholder: 'No instructions.'),
-            Tables\Columns\TextColumn::make(name: 'created_at')
+            TextColumn::make(name: 'created_at')
                 ->label('Created At')
                 ->dateTime()
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
-            Tables\Columns\TextColumn::make(name: 'updated_at')
+            TextColumn::make(name: 'updated_at')
                 ->label('Updated At')
                 ->dateTime()
                 ->sortable()
@@ -129,7 +140,7 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
     protected function getTableFilters(): array
     {
         return [
-            Tables\Filters\SelectFilter::make('key_translations.project_language_id')
+            SelectFilter::make('key_translations.project_language_id')
                 ->native(false)
                 ->options(
                     ProjectLanguages::where('project_id', $this->record->id)->get()->mapWithKeys(function ($projectLanguages) {
@@ -171,14 +182,14 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
     protected function getHeaderActions(): array
     {
         return [
-            Actions\Action::make('back')
+            Action::make('back')
                 ->color(Color::Neutral)
                 ->url(ProjectResource::getUrl()),
-            Actions\CreateAction::make()
+            CreateAction::make()
                 ->label('New Key')
                 ->modalHeading('New Key')
                 ->createAnother(false)
-                ->form($this->addEditLanguageForm())
+                ->schema($this->addEditLanguageForm())
                 ->action(function (array $data): void {
                     $newKey = Keys::create($data);
                     $data['key_id'] = $newKey->id;
@@ -193,21 +204,21 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
         // @TODO Add helper text to form fields
 
         return [
-            Forms\Components\Tabs::make('Tabs')
+            Tabs::make('Tabs')
                 ->tabs([
-                    Forms\Components\Tabs\Tab::make('Source')
+                    Tab::make('Source')
                         ->schema([
-                            Forms\Components\Hidden::make('project_id')
+                            Hidden::make('project_id')
                                 ->default($this->record->id),
-                            Forms\Components\TextInput::make('key')
+                            TextInput::make('key')
                                 ->required(),
-                            Forms\Components\Hidden::make('project_language_id')
+                            Hidden::make('project_language_id')
                                 ->default($this->record->source_language_id),
-                            Forms\Components\TextInput::make('translation')
+                            TextInput::make('translation')
                                 ->required(),
-                            Forms\Components\RichEditor::make('instructions')
+                            RichEditor::make('instructions')
                         ]),
-                    Forms\Components\Tabs\Tab::make('Other Languages')
+                    Tab::make('Other Languages')
                         ->schema(
                             $this->otherLanguageTranslations($this->record->id)
                         ),
@@ -222,7 +233,7 @@ class ManageProjectTranslations extends Page implements Tables\Contracts\HasTabl
          $projectLanguages = ProjectLanguages::where('project_id', $projectId)->get();
 
          foreach ($projectLanguages as $projectLanguage) {
-             $otherLangs[] = Forms\Components\TextInput::make($projectLanguage->locale->locale);
+             $otherLangs[] = TextInput::make($projectLanguage->locale->locale);
          }
 
          return $otherLangs;

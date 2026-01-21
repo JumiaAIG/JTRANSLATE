@@ -2,13 +2,13 @@
 
 namespace App\Filament\Pages\Auth;
 
-use Filament\Forms\Components\Actions;
-use Filament\Forms\Form;
-use Filament\Pages\Auth\Login as BaseLogin;
+use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Actions;
+use Filament\Actions\Action;
 use Filament\Support\Colors\Color;
 use Filament\Support\Enums\Alignment;
 
-class Login extends BaseLogin
+class Login extends \Filament\Auth\Pages\Login
 {
     public function hasLogo(): bool
     {
@@ -26,12 +26,12 @@ class Login extends BaseLogin
         return env('APP_NAME');
     }
 
-    public function form(Form $form): Form
+    public function form(Schema $schema): Schema
     {
-        return $form
-            ->schema([
+        return $schema
+            ->components([
                 Actions::make([
-                    Actions\Action::make('sign_in')
+                    Action::make('sign_in')
                         ->label('Sign in with Jumia')
                         ->url("/login/acl")
                         ->icon('images/jumia-icon-small.svg')
