@@ -57,7 +57,7 @@ class ProjectLanguages extends Model
      */
     public function inheritLocale(): BelongsTo
     {
-        return $this->belongsTo(Locale::class, 'inherit_locale_id');
+        return $this->belongsTo(ProjectLanguages::class, 'inherit_locale_id');
     }
 
     /**

@@ -5,17 +5,16 @@ namespace App\Filament\Resources\Projects\Pages;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\KeyLabel;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\EditAction;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
 use Filament\Support\Colors\Color;
 use Filament\Tables\Columns\ColorColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -130,11 +129,10 @@ class ManageProjectLabels extends Page implements HasTable
             Action::make('back')
                 ->color(Color::Neutral)
                 ->url(ProjectResource::getUrl()),
-            CreateAction::make()
+            Action::make('create')
                 ->label('New Label')
                 ->modalHeading('New Label')
-                ->createAnother(false)
-                ->schema($this->getLabelFormSchema())
+                ->form($this->getLabelFormSchema())
                 ->action(function (array $data): void {
                     KeyLabel::create($data);
                 }),

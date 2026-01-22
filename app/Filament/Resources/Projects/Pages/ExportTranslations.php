@@ -9,21 +9,21 @@ use App\Models\KeyTranslations;
 use App\Models\ProjectLanguages;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
-use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Toggle;
-use Filament\Forms\Concerns\InteractsWithForms;
-use Filament\Forms\Contracts\HasForms;
-use Filament\Forms\Form;
+use Filament\Schemas\Components\Section;
+use Filament\Schemas\Concerns\InteractsWithSchemas;
+use Filament\Schemas\Contracts\HasSchemas;
+use Filament\Schemas\Schema;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Colors\Color;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class ExportTranslations extends Page implements HasForms
+class ExportTranslations extends Page implements HasSchemas
 {
-    use InteractsWithForms;
+    use InteractsWithSchemas;
     use InteractsWithRecord;
 
     protected static string $resource = ProjectResource::class;
@@ -54,7 +54,7 @@ class ExportTranslations extends Page implements HasForms
         ];
     }
 
-    public function form(Form $form): Form
+    public function form(Schema $schema): Schema
     {
         $languages = ProjectLanguages::where('project_id', $this->record->id)
             ->with('locale')
@@ -68,8 +68,8 @@ class ExportTranslations extends Page implements HasForms
             ->pluck('name', 'id')
             ->toArray();
 
-        return $form
-            ->schema([
+        return $schema
+            ->components([
                 Section::make('Export Format')
                     ->schema([
                         Select::make('format')

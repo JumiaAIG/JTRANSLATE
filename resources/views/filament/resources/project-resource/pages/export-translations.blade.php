@@ -1,9 +1,11 @@
 <x-filament-panels::page>
-    <x-filament-panels::form wire:submit="export">
+    <form wire:submit="export">
         {{ $this->form }}
 
-        <x-filament-panels::form.actions
-            :actions="$this->getFormActions()"
-        />
-    </x-filament-panels::form>
+        <div class="mt-6">
+            <x-filament::button type="submit" icon="heroicon-o-arrow-down-tray">
+                Export Translations
+            </x-filament::button>
+        </div>
+    </form>
 </x-filament-panels::page>

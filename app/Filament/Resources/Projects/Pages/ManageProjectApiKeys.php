@@ -5,10 +5,6 @@ namespace App\Filament\Resources\Projects\Pages;
 use App\Filament\Resources\Projects\ProjectResource;
 use App\Models\ProjectApiKey;
 use Filament\Actions\Action;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\CreateAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Hidden;
@@ -16,6 +12,9 @@ use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
 use Filament\Resources\Pages\Page;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Support\Colors\Color;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Concerns\InteractsWithTable;
@@ -140,11 +139,10 @@ class ManageProjectApiKeys extends Page implements HasTable
             Action::make('back')
                 ->color(Color::Neutral)
                 ->url(ProjectResource::getUrl()),
-            CreateAction::make()
+            Action::make('create')
                 ->label('Generate API Key')
                 ->modalHeading('Generate API Key')
-                ->createAnother(false)
-                ->schema($this->getApiKeyFormSchema())
+                ->form($this->getApiKeyFormSchema())
                 ->action(function (array $data): void {
                     $keyData = ProjectApiKey::generateKey();
 

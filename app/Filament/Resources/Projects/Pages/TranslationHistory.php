@@ -169,7 +169,7 @@ class TranslationHistory extends Page implements HasTable
     protected function getTableActions(): array
     {
         return [
-            \Filament\Tables\Actions\Action::make('view_diff')
+            Action::make('view_diff')
                 ->label('View Changes')
                 ->icon('heroicon-o-eye')
                 ->modalHeading('Translation Change Details')
@@ -178,7 +178,9 @@ class TranslationHistory extends Page implements HasTable
                         'record' => $record,
                     ]);
                 })
-                ->modalWidth('lg'),
+                ->modalWidth('3xl')
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close'),
         ];
     }
 
