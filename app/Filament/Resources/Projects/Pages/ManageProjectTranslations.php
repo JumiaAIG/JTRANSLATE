@@ -2,30 +2,41 @@
 
 namespace App\Filament\Resources\Projects\Pages;
 
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\SelectFilter;
-use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
-use Filament\Schemas\Components\Tabs;
-use Filament\Schemas\Components\Tabs\Tab;
-use Filament\Forms\Components\Hidden;
-use Filament\Forms\Components\TextInput;
-use Filament\Forms\Components\RichEditor;
-use Filament\Forms;
+use App\Filament\Resources\Projects\ProjectResource;
+use App\Models\KeyLabel;
 use App\Models\Keys;
-use Filament\Tables;
-use Filament\Actions;
 use App\Models\KeyTranslations;
 use App\Models\ProjectLanguages;
-use Filament\Resources\Pages\Page;
-use Filament\Support\Colors\Color;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\DB;
-use App\Filament\Resources\Projects\ProjectResource;
+use Filament\Actions\Action;
+use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\Hidden;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\RichEditor;
+use Filament\Schemas\Components\Section;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\Concerns\InteractsWithRecord;
+use Filament\Resources\Pages\Page;
+use Filament\Actions\Action as TableAction;
+use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Support\Colors\Color;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\HtmlString;
 
 class ManageProjectTranslations extends Page implements HasTable
 {
@@ -36,206 +47,507 @@ class ManageProjectTranslations extends Page implements HasTable
 
     protected string $view = 'filament.resources.project-resource.pages.manage-project-translations';
 
-    public function mount(int | string $record): void
+    public ?int $selectedLanguageId = null;
+
+    public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
+        $this->selectedLanguageId = $this->record->source_language_id;
     }
 
     public function getBreadcrumbs(): array
     {
         return [
-            ProjectResource::getUrl() => 'Projects', // Root Project link
-            $this->record->name, // Name of project
-            'Translations', // Current page
+            ProjectResource::getUrl() => 'Projects',
+            $this->record->name,
+            'Translations',
         ];
     }
 
-    // Table definition
     protected function getTableQuery()
     {
-        $defaultProjectLanguageId = $this->tableFilters['key_translations.project_language_id'] ?? $this->record->source_language_id;
+        // Get the selected language ID from filters or use source language
+        $languageId = $this->tableFilters['language']['value'] ?? $this->selectedLanguageId ?? $this->record->source_language_id;
 
-        if (!empty($this->tableFilters)) {
-            //dd($this->tableFilters);
-            //$defaultProjectLanguageId = 7;
-        }
-//dd($this->tableFilters);
-        $query = Keys::query()
-            //->leftJoin('key_translations', 'key_translations.key_id', '=', 'keys.id')
-            ->leftJoin('key_translations', function ($join) use ($defaultProjectLanguageId) {
+        return Keys::query()
+            ->where('keys.project_id', $this->record->id)
+            ->leftJoin('key_translations', function ($join) use ($languageId) {
                 $join->on('key_translations.key_id', '=', 'keys.id')
-                    ->where('key_translations.project_language_id', '=', $defaultProjectLanguageId);
+                    ->where('key_translations.project_language_id', '=', $languageId)
+                    ->whereNull('key_translations.deleted_at');
             })
-            ->where('project_id', $this->record->id)
-            ->select('keys.id as id', 'keys.key', DB::raw("COALESCE(`key_translations`.`translation`, '') as translation"));
-        //dd($query->get());
-        //dd($query->get());
+            ->select([
+                'keys.id',
+                'keys.key',
+                'keys.instructions',
+                'keys.status as key_status',
+                'keys.created_at',
+                'keys.updated_at',
+                'key_translations.id as translation_id',
+                'key_translations.translation',
+                'key_translations.status as translation_status',
+                'key_translations.is_machine_translated',
+            ]);
+    }
 
-        return $query;
+    protected function getFormModel(): string
+    {
+        return Keys::class;
     }
 
     protected function isTablePaginationEnabled(): bool
     {
         return true;
     }
-/*
-    protected function getDefaultTableSortColumn(): ?string
-    {
-        return 'id';
-    }
 
-    protected function getDefaultTableSortDirection(): ?string
-    {
-        return 'asc';
-    }
-*/
     protected function getTableColumns(): array
     {
+        // Check if selected language is RTL
+        $selectedLanguage = ProjectLanguages::find($this->selectedLanguageId ?? $this->record->source_language_id);
+        $isRtl = $selectedLanguage?->isRtl() ?? false;
+
         return [
-            TextColumn::make(name: 'id')
+            TextColumn::make('id')
                 ->label('ID')
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('key')
+                ->label('Key')
                 ->searchable()
-                ->sortable(),
-            /*
-            Tables\Columns\TextColumn::make('translations.translation')
-                //->label('Translation')
+                ->sortable()
+                ->copyable()
+                ->copyMessage('Key copied'),
+            TextColumn::make('translation')
+                ->label('Translation')
                 ->formatStateUsing(function ($state) {
-                    // Use regex to wrap placeholders in a span with a blue color
-                    return preg_replace(
+                    if (empty($state)) {
+                        return new HtmlString('<span class="text-gray-400 italic">No translation</span>');
+                    }
+                    // Highlight placeholders in cyan
+                    return new HtmlString(preg_replace(
                         '/(\{[^}]+\})/',
                         '<span style="color: #06b6d4;">$1</span>',
                         e($state)
-                    );
+                    ));
                 })
-                ->html(),
-            */
-            TextColumn::make('translation')
-                ->formatStateUsing(function ($state) {
-                        // Use regex to wrap placeholders in a span with a blue color
-                        return preg_replace(
-                            '/(\{[^}]+\})/',
-                            '<span style="color: #06b6d4;">$1</span>',
-                            e($state)
-                        );
-                    })
-                    ->html(),
+                ->html()
+                ->extraAttributes($isRtl ? ['dir' => 'rtl', 'class' => 'text-right'] : [])
+                ->wrap(),
+            TextColumn::make('translation_status')
+                ->label('Status')
+                ->badge()
+                ->color(fn (?string $state): string => match ($state) {
+                    'draft' => 'gray',
+                    'translated' => 'info',
+                    'reviewed' => 'warning',
+                    'published' => 'success',
+                    default => 'gray',
+                })
+                ->formatStateUsing(fn (?string $state): string => $state ? ucfirst($state) : 'None'),
+            TextColumn::make('is_machine_translated')
+                ->label('MT')
+                ->badge()
+                ->formatStateUsing(fn ($state): string => $state ? 'AI' : '')
+                ->color('warning')
+                ->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('instructions')
-                ->placeholder(placeholder: 'No instructions.'),
-            TextColumn::make(name: 'created_at')
-                ->label('Created At')
+                ->label('Instructions')
+                ->placeholder('No instructions.')
+                ->limit(50)
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('key_status')
+                ->label('Key Status')
+                ->badge()
+                ->color(fn (string $state): string => match ($state) {
+                    'active' => 'success',
+                    'deprecated' => 'warning',
+                    'archived' => 'gray',
+                    default => 'gray',
+                })
+                ->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('created_at')
+                ->label('Created')
                 ->dateTime()
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make(name: 'updated_at')
-                ->label('Updated At')
-                ->dateTime()
-                ->sortable()
-                ->toggleable(isToggledHiddenByDefault: true)
         ];
     }
 
     protected function getTableFilters(): array
     {
-        return [
-            SelectFilter::make('key_translations.project_language_id')
-                ->native(false)
-                ->options(
-                    ProjectLanguages::where('project_id', $this->record->id)->get()->mapWithKeys(function ($projectLanguages) {
-                        if ($projectLanguages->suffix_code != '') {
-                            return [$projectLanguages->id => "{$projectLanguages->locale->name} ({$projectLanguages->suffix_name}) - {$projectLanguages->locale->locale}_{$projectLanguages->suffix_code}"];
-                        }
+        $languages = ProjectLanguages::where('project_id', $this->record->id)
+            ->with('locale')
+            ->get()
+            ->mapWithKeys(fn ($lang) => [$lang->id => $lang->display_name])
+            ->toArray();
 
-                        return [$projectLanguages->id => "{$projectLanguages->locale->name} - {$projectLanguages->locale->locale}"];
-                    })->toArray()
-                )
+        $labels = KeyLabel::where('project_id', $this->record->id)
+            ->pluck('name', 'id')
+            ->toArray();
+
+        return [
+            SelectFilter::make('language')
+                ->label('Language')
+                ->options($languages)
+                ->default($this->record->source_language_id)
+                ->selectablePlaceholder(false)
+                ->query(fn (Builder $query) => $query), // Query is handled in getTableQuery
+
+            SelectFilter::make('translation_status')
+                ->label('Translation Status')
+                ->options(KeyTranslations::STATUSES)
+                ->query(function (Builder $query, array $data): Builder {
+                    if (! empty($data['value'])) {
+                        return $query->where('key_translations.status', $data['value']);
+                    }
+
+                    return $query;
+                }),
+
+            SelectFilter::make('key_status')
+                ->label('Key Status')
+                ->options(Keys::STATUSES)
+                ->query(function (Builder $query, array $data): Builder {
+                    if (! empty($data['value'])) {
+                        return $query->where('keys.status', $data['value']);
+                    }
+
+                    return $query;
+                }),
+
+            SelectFilter::make('labels')
+                ->label('Labels')
+                ->options($labels)
+                ->visible(fn () => count($labels) > 0)
+                ->query(function (Builder $query, array $data): Builder {
+                    if (! empty($data['value'])) {
+                        return $query->whereHas('labels', function ($q) use ($data) {
+                            $q->where('key_labels.id', $data['value']);
+                        });
+                    }
+
+                    return $query;
+                }),
+
+            TernaryFilter::make('has_translation')
+                ->label('Has Translation')
+                ->queries(
+                    true: fn (Builder $query): Builder => $query->whereNotNull('key_translations.translation')
+                        ->where('key_translations.translation', '!=', ''),
+                    false: fn (Builder $query): Builder => $query->where(function ($q) {
+                        $q->whereNull('key_translations.translation')
+                            ->orWhere('key_translations.translation', '=', '');
+                    }),
+                ),
         ];
     }
 
-/*
     protected function getTableActions(): array
     {
         return [
-            Tables\Actions\EditAction::make()
-                ->modalHeading('Edit Language')
-                ->form($this->addEditLanguageForm()),
-            Tables\Actions\DeleteAction::make(),
-            Tables\Actions\ForceDeleteAction::make(),
-            Tables\Actions\RestoreAction::make(),
+            ActionGroup::make([
+                TableAction::make('edit')
+                    ->icon('heroicon-o-pencil')
+                    ->modalHeading('Edit Translation')
+                    ->slideOver()
+                    ->modalWidth('lg')
+                    ->form(fn ($record) => $this->getEditTranslationForm($record))
+                    ->action(function (array $data, $record): void {
+                        $this->saveTranslation($data, $record);
+                    }),
+                TableAction::make('edit_key')
+                    ->label('Edit Key')
+                    ->icon('heroicon-o-key')
+                    ->modalHeading('Edit Key')
+                    ->form(fn ($record) => $this->getEditKeyForm($record))
+                    ->action(function (array $data, $record): void {
+                        $key = Keys::find($record->id);
+                        $key->update([
+                            'key' => $data['key'],
+                            'instructions' => $data['instructions'],
+                            'status' => $data['key_status'],
+                        ]);
+
+                        if (isset($data['labels'])) {
+                            $key->labels()->sync($data['labels']);
+                        }
+
+                        Notification::make()
+                            ->title('Key updated')
+                            ->success()
+                            ->send();
+                    }),
+                DeleteAction::make()
+                    ->label('Delete Key')
+                    ->modalHeading('Delete Translation Key')
+                    ->modalDescription('Are you sure you want to delete this key? All translations for this key will also be deleted.'),
+            ])
+                ->icon('heroicon-m-ellipsis-horizontal'),
         ];
     }
-*/
-/*
+
     protected function getTableBulkActions(): array
     {
         return [
-            Tables\Actions\BulkActionGroup::make([
-                Tables\Actions\DeleteBulkAction::make(),
-                Tables\Actions\ForceDeleteBulkAction::make(),
-                Tables\Actions\RestoreBulkAction::make(),
+            BulkActionGroup::make([
+                BulkAction::make('bulk_status')
+                    ->label('Change Status')
+                    ->icon('heroicon-o-flag')
+                    ->form([
+                        Select::make('status')
+                            ->label('New Status')
+                            ->options(KeyTranslations::STATUSES)
+                            ->required(),
+                    ])
+                    ->action(function (Collection $records, array $data): void {
+                        $languageId = $this->tableFilters['language']['value'] ?? $this->selectedLanguageId ?? $this->record->source_language_id;
+
+                        foreach ($records as $record) {
+                            KeyTranslations::where('key_id', $record->id)
+                                ->where('project_language_id', $languageId)
+                                ->update([
+                                    'status' => $data['status'],
+                                    'last_modified_by_id' => Auth::id(),
+                                ]);
+                        }
+
+                        Notification::make()
+                            ->title('Status updated for ' . $records->count() . ' translations')
+                            ->success()
+                            ->send();
+                    }),
+                BulkAction::make('bulk_labels')
+                    ->label('Assign Labels')
+                    ->icon('heroicon-o-tag')
+                    ->form([
+                        CheckboxList::make('labels')
+                            ->label('Labels')
+                            ->options(KeyLabel::where('project_id', $this->record->id)->pluck('name', 'id'))
+                            ->columns(2),
+                    ])
+                    ->action(function (Collection $records, array $data): void {
+                        foreach ($records as $record) {
+                            $key = Keys::find($record->id);
+                            $key?->labels()->sync($data['labels'] ?? []);
+                        }
+
+                        Notification::make()
+                            ->title('Labels updated for ' . $records->count() . ' keys')
+                            ->success()
+                            ->send();
+                    }),
+                DeleteBulkAction::make()
+                    ->label('Delete Keys'),
             ]),
         ];
     }
-*/
+
     protected function getHeaderActions(): array
     {
         return [
             Action::make('back')
                 ->color(Color::Neutral)
                 ->url(ProjectResource::getUrl()),
-            CreateAction::make()
+            Action::make('create')
                 ->label('New Key')
-                ->modalHeading('New Key')
-                ->createAnother(false)
-                ->schema($this->addEditLanguageForm())
+                ->modalHeading('New Translation Key')
+                ->slideOver()
+                ->modalWidth('lg')
+                ->form($this->getNewKeyForm())
                 ->action(function (array $data): void {
-                    $newKey = Keys::create($data);
-                    $data['key_id'] = $newKey->id;
-                    KeyTranslations::create($data);
+                    $key = Keys::create([
+                        'project_id' => $this->record->id,
+                        'key' => $data['key'],
+                        'instructions' => $data['instructions'] ?? null,
+                        'status' => 'active',
+                        'created_by_id' => Auth::id(),
+                    ]);
+
+                    if (! empty($data['labels'])) {
+                        $key->labels()->sync($data['labels']);
+                    }
+
+                    if (! empty($data['translation'])) {
+                        KeyTranslations::create([
+                            'key_id' => $key->id,
+                            'project_language_id' => $this->record->source_language_id,
+                            'translation' => $data['translation'],
+                            'status' => 'draft',
+                            'last_modified_by_id' => Auth::id(),
+                        ]);
+                    }
+
+                    Notification::make()
+                        ->title('Key created')
+                        ->success()
+                        ->send();
                 }),
         ];
     }
 
-    private function addEditLanguageForm(): array
+    private function getNewKeyForm(): array
     {
-        // @TODO Implement a validation for unique pair of project_id and key
-        // @TODO Add helper text to form fields
+        $labels = KeyLabel::where('project_id', $this->record->id)
+            ->pluck('name', 'id')
+            ->toArray();
+
+        $sourceLanguage = ProjectLanguages::find($this->record->source_language_id);
 
         return [
-            Tabs::make('Tabs')
-                ->tabs([
-                    Tab::make('Source')
-                        ->schema([
-                            Hidden::make('project_id')
-                                ->default($this->record->id),
-                            TextInput::make('key')
-                                ->required(),
-                            Hidden::make('project_language_id')
-                                ->default($this->record->source_language_id),
-                            TextInput::make('translation')
-                                ->required(),
-                            RichEditor::make('instructions')
-                        ]),
-                    Tab::make('Other Languages')
-                        ->schema(
-                            $this->otherLanguageTranslations($this->record->id)
-                        ),
+            Section::make('Key Information')
+                ->schema([
+                    TextInput::make('key')
+                        ->label('Translation Key')
+                        ->helperText('A unique identifier for this translation (e.g., "common.buttons.save")')
+                        ->required()
+                        ->maxLength(255)
+                        ->unique('keys', 'key', ignoreRecord: true, modifyRuleUsing: function ($rule) {
+                            return $rule->where('project_id', $this->record->id);
+                        }),
+                    RichEditor::make('instructions')
+                        ->label('Instructions for Translators')
+                        ->helperText('Optional context or instructions to help translators'),
+                ]),
+
+            Section::make('Source Translation')
+                ->description($sourceLanguage ? "Translation in {$sourceLanguage->display_name}" : 'Source translation')
+                ->schema([
+                    Textarea::make('translation')
+                        ->label('Translation')
+                        ->rows(3)
+                        ->extraAttributes($sourceLanguage?->isRtl() ? ['dir' => 'rtl'] : []),
+                ]),
+
+            Section::make('Organization')
+                ->schema([
+                    CheckboxList::make('labels')
+                        ->label('Labels')
+                        ->options($labels)
+                        ->columns(3),
                 ])
+                ->visible(fn () => count($labels) > 0),
         ];
     }
 
-    private function otherLanguageTranslations($projectId): array
+    private function getEditTranslationForm($record): array
     {
-        $otherLangs = [];
+        $languageId = $this->tableFilters['language']['value'] ?? $this->selectedLanguageId ?? $this->record->source_language_id;
+        $language = ProjectLanguages::find($languageId);
+        $isRtl = $language?->isRtl() ?? false;
 
-         $projectLanguages = ProjectLanguages::where('project_id', $projectId)->get();
+        // Get source translation for reference
+        $sourceTranslation = null;
+        if ($this->record->source_language_id && $languageId != $this->record->source_language_id) {
+            $sourceTranslation = KeyTranslations::where('key_id', $record->id)
+                ->where('project_language_id', $this->record->source_language_id)
+                ->first();
+        }
 
-         foreach ($projectLanguages as $projectLanguage) {
-             $otherLangs[] = TextInput::make($projectLanguage->locale->locale);
-         }
+        $form = [
+            Section::make('Key Information')
+                ->schema([
+                    Placeholder::make('key_display')
+                        ->label('Key')
+                        ->content($record->key),
+                    Placeholder::make('instructions_display')
+                        ->label('Instructions')
+                        ->content(fn () => $record->instructions ? new HtmlString($record->instructions) : 'No instructions provided.')
+                        ->visible(fn () => ! empty($record->instructions)),
+                ]),
+        ];
 
-         return $otherLangs;
+        if ($sourceTranslation) {
+            $form[] = Section::make('Source Reference')
+                ->description('Original text to translate from')
+                ->schema([
+                    Placeholder::make('source_translation')
+                        ->label('')
+                        ->content(new HtmlString(
+                            preg_replace(
+                                '/(\{[^}]+\})/',
+                                '<span style="color: #06b6d4;">$1</span>',
+                                e($sourceTranslation->translation ?? '')
+                            )
+                        )),
+                ]);
+        }
+
+        $form[] = Section::make('Translation')
+            ->description($language ? "Editing: {$language->display_name}" : '')
+            ->schema([
+                Hidden::make('key_id')
+                    ->default($record->id),
+                Hidden::make('project_language_id')
+                    ->default($languageId),
+                Textarea::make('translation')
+                    ->label('')
+                    ->default($record->translation)
+                    ->rows(4)
+                    ->extraAttributes($isRtl ? ['dir' => 'rtl', 'class' => 'text-right'] : []),
+                Select::make('status')
+                    ->label('Status')
+                    ->options(KeyTranslations::STATUSES)
+                    ->default($record->translation_status ?? 'draft')
+                    ->native(false),
+                Toggle::make('is_machine_translated')
+                    ->label('Machine Translated')
+                    ->helperText('Mark if this translation was generated by AI/MT')
+                    ->default($record->is_machine_translated ?? false),
+            ]);
+
+        return $form;
+    }
+
+    private function getEditKeyForm($record): array
+    {
+        $key = Keys::with('labels')->find($record->id);
+        $labels = KeyLabel::where('project_id', $this->record->id)
+            ->pluck('name', 'id')
+            ->toArray();
+
+        return [
+            TextInput::make('key')
+                ->label('Translation Key')
+                ->default($key->key)
+                ->required()
+                ->maxLength(255),
+            RichEditor::make('instructions')
+                ->label('Instructions')
+                ->default($key->instructions),
+            Select::make('key_status')
+                ->label('Key Status')
+                ->options(Keys::STATUSES)
+                ->default($key->status)
+                ->native(false),
+            CheckboxList::make('labels')
+                ->label('Labels')
+                ->options($labels)
+                ->default($key->labels->pluck('id')->toArray())
+                ->columns(3)
+                ->visible(fn () => count($labels) > 0),
+        ];
+    }
+
+    private function saveTranslation(array $data, $record): void
+    {
+        $languageId = $data['project_language_id'] ?? $this->tableFilters['language']['value'] ?? $this->selectedLanguageId ?? $this->record->source_language_id;
+
+        $translation = KeyTranslations::updateOrCreate(
+            [
+                'key_id' => $record->id,
+                'project_language_id' => $languageId,
+            ],
+            [
+                'translation' => $data['translation'],
+                'status' => $data['status'],
+                'is_machine_translated' => $data['is_machine_translated'] ?? false,
+                'last_modified_by_id' => Auth::id(),
+            ]
+        );
+
+        Notification::make()
+            ->title('Translation saved')
+            ->success()
+            ->send();
     }
 }

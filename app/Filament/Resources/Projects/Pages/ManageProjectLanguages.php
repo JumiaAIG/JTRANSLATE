@@ -2,20 +2,19 @@
 
 namespace App\Filament\Resources\Projects\Pages;
 
-use Filament\Tables\Contracts\HasTable;
-use Filament\Tables\Concerns\InteractsWithTable;
-use Filament\Tables\Columns\TextColumn;
-use Filament\Tables\Filters\TrashedFilter;
-use Filament\Actions\EditAction;
-use Filament\Actions\DeleteAction;
-use Filament\Actions\ForceDeleteAction;
-use Filament\Actions\RestoreAction;
-use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
-use Filament\Actions\ForceDeleteBulkAction;
-use Filament\Actions\RestoreBulkAction;
 use Filament\Actions\Action;
-use Filament\Actions\CreateAction;
+use Filament\Actions\BulkActionGroup;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
+use Filament\Actions\EditAction;
+use Filament\Actions\ForceDeleteAction;
+use Filament\Actions\ForceDeleteBulkAction;
+use Filament\Actions\RestoreAction;
+use Filament\Actions\RestoreBulkAction;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Concerns\InteractsWithTable;
+use Filament\Tables\Contracts\HasTable;
+use Filament\Tables\Filters\TrashedFilter;
 use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Checkbox;
@@ -58,8 +57,8 @@ class ManageProjectLanguages extends Page implements HasTable
     protected function getTableQuery()
     {
         return ProjectLanguages::query()
-            ->leftJoin('locales', 'locales.id', '=', 'project_languages.locale_id')
-            ->select('project_languages.*');
+            ->where('project_id', $this->record->id)
+            ->with(['locale', 'inheritLocale.locale']);
     }
 
     protected function getFormModel(): string
@@ -89,25 +88,33 @@ class ManageProjectLanguages extends Page implements HasTable
                 ->label('ID')
                 ->sortable()
                 ->toggleable(isToggledHiddenByDefault: true),
-            TextColumn::make('locale')
+            TextColumn::make('language_display')
                 ->label('Language')
-                ->sortable()
-                ->formatStateUsing(function ($state, $record) {
-                    if ($record->suffix_code != '') {
-                        return $state->name . ' (' . $record->suffix_name .  ') - ' . $state->locale . '_' . $record->suffix_code;
+                ->state(function ($record) {
+                    if (! $record->locale) {
+                        return null;
                     }
 
-                    return $state->name . ' - ' . $state->locale;
+                    if ($record->suffix_code != '') {
+                        return $record->locale->name . ' (' . $record->suffix_name .  ') - ' . $record->locale->locale . '_' . $record->suffix_code;
+                    }
+
+                    return $record->locale->name . ' - ' . $record->locale->locale;
                 }),
-            TextColumn::make('inheritLocale')
+            TextColumn::make('inherits_from_display')
                 ->label('Inherits from')
                 ->placeholder(placeholder: 'No inheritance.')
-                ->formatStateUsing(function ($state) {
-                    if ($state->suffix_code != '') {
-                        return $state->locale->name . ' (' . $state->suffix_name .  ') - ' . $state->locale->locale . '_' . $state->suffix_code;
+                ->state(function ($record) {
+                    if (! $record->inheritLocale || ! $record->inheritLocale->locale) {
+                        return null;
                     }
 
-                    return $state->locale->name . ' - ' . $state->locale->locale;
+                    $inherited = $record->inheritLocale;
+                    if ($inherited->suffix_code != '') {
+                        return $inherited->locale->name . ' (' . $inherited->suffix_name .  ') - ' . $inherited->locale->locale . '_' . $inherited->suffix_code;
+                    }
+
+                    return $inherited->locale->name . ' - ' . $inherited->locale->locale;
                 }),
             TextColumn::make(name: 'created_at')
                 ->label('Created At')
@@ -158,11 +165,10 @@ class ManageProjectLanguages extends Page implements HasTable
             Action::make('back')
                 ->color(Color::Neutral)
                 ->url(ProjectResource::getUrl()),
-            CreateAction::make()
+            Action::make('create')
                 ->label('New Language')
                 ->modalHeading('New Language')
-                ->createAnother(false)
-                ->schema($this->addEditLanguageForm())
+                ->form($this->addEditLanguageForm())
                 ->action(function (array $data): void {
                     ProjectLanguages::create($data);
                 }),
